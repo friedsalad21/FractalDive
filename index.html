@@ -22,8 +22,8 @@
   .round { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 20px; line-height: 1; cursor: pointer; backdrop-filter: blur(6px); display: grid; place-items: center; }
   .round:hover { border-color: var(--accent); }
   #menuBtn { position: fixed; right: 12px; top: 10px; z-index: 3; }
-  #panel { position: fixed; right: 0; top: 0; bottom: 0; width: min(310px, 88vw); background: var(--panel); backdrop-filter: blur(10px); border-left: 1px solid var(--line); padding: 14px 14px 20px; overflow-y: auto; transform: translateX(100%); transition: transform .2s ease; z-index: 2; }
-  body.open #panel { transform: none; }
+  #panel { position: fixed; right: 0; top: 0; bottom: 0; width: min(310px, 88vw); background: var(--panel); backdrop-filter: blur(10px); border-left: 1px solid var(--line); padding: 14px 14px 20px; overflow-y: auto; transform: translateX(100%); visibility: hidden; transition: transform .2s ease, visibility .2s; z-index: 2; }
+  body.open #panel { transform: none; visibility: visible; }
   body.open #zoomBtns { right: calc(min(310px, 88vw) + 12px); }
   #panel h1 { font-size: 17px; margin: 0 0 10px; letter-spacing: .5px; }
   #panel h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--dim); margin: 16px 0 6px; font-weight: 600; }
@@ -59,16 +59,16 @@
 <div id="bar"></div>
 <div id="hud"></div>
 <div id="inset"><div></div></div>
-<button class="round" id="menuBtn" title="Controls (H)">☰</button>
+<button class="round" id="menuBtn" aria-label="Controls" title="Controls (H)">☰</button>
 <div class="fab" id="zoomBtns">
-  <button class="round" id="zin" title="Zoom in (+)">+</button>
-  <button class="round" id="zout" title="Zoom out (−)">−</button>
-  <button class="round" id="zreset" title="Reset view (R)">⟲</button>
+  <button class="round" id="zin" aria-label="Zoom in" title="Zoom in (+)">+</button>
+  <button class="round" id="zout" aria-label="Zoom out" title="Zoom out (−)">−</button>
+  <button class="round" id="zreset" aria-label="Reset view" title="Reset view (R)">⟲</button>
 </div>
 <aside id="panel">
   <h1>FractalDive</h1>
   <h2>Fractal</h2>
-  <select id="type">
+  <select id="type" aria-label="Fractal type">
     <option value="mandel">Mandelbrot</option>
     <option value="ship">Burning Ship</option>
     <option value="tricorn">Tricorn</option>
@@ -91,20 +91,20 @@
 
   <h2>Colour</h2>
   <div id="pals"></div>
-  <div class="row"><label>Offset</label><input type="range" id="off" min="0" max="1" step="0.001"></div>
-  <div class="row"><label>Density</label><input type="range" id="den" min="-5" max="5" step="0.01"></div>
+  <div class="row"><label>Offset</label><input type="range" id="off" aria-label="Colour offset" min="0" max="1" step="0.001"></div>
+  <div class="row"><label>Density</label><input type="range" id="den" aria-label="Colour density" min="-5" max="5" step="0.01"></div>
   <label class="chk"><input type="checkbox" id="cyc"> Cycle colours slowly</label>
 
   <h2>Iterations</h2>
   <div class="row">
     <label class="chk" style="flex:0 0 auto"><input type="checkbox" id="itAuto"> Auto</label>
-    <input type="number" id="it" min="16" max="1000000" step="1" style="flex:1">
+    <input type="number" id="it" aria-label="Iterations" min="16" max="1000000" step="1" style="flex:1">
   </div>
 
   <h2>Share &amp; save</h2>
   <div class="row"><button class="btn" id="copy" style="flex:1">Copy link</button></div>
   <div class="row">
-    <select id="mult" style="flex:1"><option value="1">Screen size</option><option value="2">2× (wallpaper)</option><option value="4">4× (huge)</option></select>
+    <select id="mult" aria-label="Image size" style="flex:1"><option value="1">Screen size</option><option value="2">2× (wallpaper)</option><option value="4">4× (huge)</option></select>
     <button class="btn" id="save">Save PNG</button>
   </div>
   <div class="row"><button class="btn" id="dive" style="flex:1">▶ Dive here from full view</button></div>
@@ -162,15 +162,17 @@ function encode(s) {
 function decode(hash, base = defaults()) {
   const q = new URLSearchParams(hash.replace(/^#/, '')), s = { ...base };
   const num = (k, lo, hi) => { const v = Number(q.get(k)); return q.has(k) && isFinite(v) && v >= lo && v <= hi ? v : null; };
-  if (TYPES[q.get('f')]) s.type = q.get('f');
+  if (Object.hasOwn(TYPES, q.get('f'))) s.type = q.get('f');
   const jx = parse(q.get('jx')), jy = parse(q.get('jy'));
   s.julia = jx !== null && jy !== null;
   if (s.julia) { s.kx = jx; s.ky = jy; } else { s.kx = s.ky = 0n; }
+  const h = HOME[s.julia ? 'julia' : s.type];   // a link without a centre or zoom gets that fractal's home view
+  s.x = parse(h[0]); s.y = parse(h[1]); s.z = h[2];
   const x = parse(q.get('x')), y = parse(q.get('y'));
   if (x !== null && y !== null) { s.x = x; s.y = y; }
   const z = num('z', ZMIN, ZMAX); if (z) s.z = z;
   const it = q.get('it'); if (it === 'auto') s.it = 0; else if (num('it', 16, 1e6)) s.it = Math.round(num('it', 16, 1e6));
-  if (PAL_BY_NAME[q.get('pal')] !== undefined) s.pal = q.get('pal');
+  if (Object.hasOwn(PAL_BY_NAME, q.get('pal'))) s.pal = q.get('pal');
   const off = num('off', 0, 1); if (off !== null) s.off = off;
   const den = num('den', 1 / 64, 64); if (den !== null) s.den = den;
   if (q.has('cyc')) s.cyc = q.get('cyc') === '1';
@@ -388,6 +390,7 @@ function ensureRef() {
   worker.postMessage({ id: pending.id, t, power, julia: S.julia, cx: tr(S.x), cy: tr(S.y), kx: tr(S.kx), ky: tr(S.ky), bits, iter: pending.iter });
 }
 worker.onmessage = e => {
+  if (busy) return void setTimeout(worker.onmessage, 100, e);   // don't swap the orbit under a PNG render
   const r = pending, { id, A, B } = e.data;
   pending = null;
   if (!r || r.id !== id) return;
@@ -428,15 +431,15 @@ function iterPass(U, tg, w, h, imgW, imgH, ox = 0, oy = 0, z = S.z, iters = maxI
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.disable(gl.SCISSOR_TEST);
 }
-function colourPass(fb, dst, hi, hiSize, lo, loSize, hiFrom) {
+function colourPass(fb, dst, hi, hiSize, lo, loSize, hiFrom, look = { pal: S.pal, den: S.den, off: S.off + colourTime }) {
   const { p, u } = colProg;
   gl.useProgram(p);
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(...dst);
   [[hi, u.uHi], [lo, u.uLo], [palTex, u.uPal]].forEach(([t, loc], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(loc, i); });
   gl.uniform2f(u.uHiSize, ...hiSize); gl.uniform2f(u.uLoSize, ...loSize);
   gl.uniform2f(u.uDst, dst[2], dst[3]); gl.uniform2f(u.uDstOrigin, dst[0], dst[1]);
-  gl.uniform1f(u.uHiFrom, hiFrom); gl.uniform1f(u.uDensity, 0.03 * S.den);
-  gl.uniform1f(u.uOffset, S.off + colourTime); gl.uniform1f(u.uRow, (PAL_BY_NAME[S.pal] + 0.5) / PALETTES.length);
+  gl.uniform1f(u.uHiFrom, hiFrom); gl.uniform1f(u.uDensity, 0.03 * look.den);
+  gl.uniform1f(u.uOffset, look.off); gl.uniform1f(u.uRow, (PAL_BY_NAME[look.pal] + 0.5) / PALETTES.length);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
@@ -487,7 +490,7 @@ function frame(t) {
     dirtyColour = false;
   }
   hud(U);
-  if ((U && (dirtyView || hiDone < H)) || S.cyc || dive) kick();   // no U: waiting for the worker, whose reply kicks
+  if ((U && (dirtyView || hiDone < H || (!probed && (S.z > DIRECT || refOk(ref))))) || S.cyc || dive) kick();   // no U: waiting for the worker, whose reply kicks
 }
 // Tiny probe render of the view: true if nothing escapes, or everything escapes late (deep near a minibrot).
 let probeT = null, probed = false;
@@ -704,26 +707,29 @@ async function copyLink() {
   try { await navigator.clipboard.writeText(location.href); toast('Link copied'); }
   catch { prompt('Copy this link:', location.href); }
 }
-addEventListener('hashchange', () => { stopDive(); parentView = null; boost = 1; S = decode(location.hash); syncUI(); changed(); });
+addEventListener('hashchange', () => { stopDive(); parentView = null; boost = 1; S = decode(location.hash); setPreview(preview.on); syncUI(); changed(); });
 
 // ---------- save PNG (tiled, so huge images never stall the GPU) ----------
+let saving = false;
 async function savePNG(mult) {
-  if (busy) return;
+  if (saving) return;
+  saving = true;
   stopDive();
   if (S.z <= DIRECT) for (let i = 0; i < 600 && !refOk(ref); i++) { ensureRef(); await new Promise(r => setTimeout(r, 50)); }
-  const U = iterUniforms(); if (!U) return toast('Still computing the reference orbit, try again in a moment.');
+  const U = iterUniforms(); if (!U) return saving = false, toast('Still computing the reference orbit, try again in a moment.');
   busy = true;
+  const z = S.z, type = S.type, julia = S.julia, look = { pal: S.pal, den: S.den, off: S.off + colourTime };   // the view may change while rendering
   const OW = W * mult, OH = H * mult, it = maxIter(), T = Math.max(64, Math.min(1024, Math.floor(Math.sqrt(3e8 / it))));
   let out, ctx;
   try { out = document.createElement('canvas'); out.width = OW; out.height = OH; ctx = out.getContext('2d'); if (!ctx) throw 0; }
-  catch { busy = false; kick(); return toast(`This browser can't make a ${OW}×${OH} image. Try a smaller size.`); }
+  catch { busy = saving = false; kick(); return toast(`This browser can't make a ${OW}×${OH} image. Try a smaller size.`); }
   const ti = target(T, T, gl.R32F), tc = target(T, T, gl.RGBA8), buf = new Uint8Array(T * T * 4);
   const tiles = Math.ceil(OW / T) * Math.ceil(OH / T);
   let done = 0;
   for (let ty = 0; ty < OH; ty += T) for (let tx = 0; tx < OW; tx += T) {
     const w = Math.min(T, OW - tx), h = Math.min(T, OH - ty);
-    iterPass(U, ti, w, h, OW, OH, tx, ty, S.z, it);
-    colourPass(tc.fb, [0, 0, w, h], ti.t, [w, h], ti.t, [w, h], 0);
+    iterPass(U, ti, w, h, OW, OH, tx, ty, z, it);
+    colourPass(tc.fb, [0, 0, w, h], ti.t, [w, h], ti.t, [w, h], 0, look);
     gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
     const img = ctx.createImageData(w, h);
     for (let r = 0; r < h; r++) img.data.set(buf.subarray((h - 1 - r) * w * 4, (h - r) * w * 4), r * w * 4);
@@ -733,10 +739,10 @@ async function savePNG(mult) {
   }
   ti.free(); tc.free();
   out.toBlob(b => {
-    busy = false; kick();
+    busy = saving = false; kick();
     if (!b) return toast('Could not encode the PNG (image too large?)');
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(b); a.download = `fractaldive-${S.type}${S.julia ? '-julia' : ''}-${fmtZ(S.z)}.png`; a.click();
+    a.href = URL.createObjectURL(b); a.download = `fractaldive-${type}${julia ? '-julia' : ''}-${fmtZ(z)}.png`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     toast(`Saved ${OW}×${OH} PNG`);
   }, 'image/png');
